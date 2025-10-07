@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Tic Tac Toe vs AI</title>
+    <style>
+    :root {
+        --primary: #2c3e50;
+        --secondary: #3498db;
+        --success: #2ecc71;
+        --danger: #e74c3c;
+        --light: #ecf0f1;
+        --dark: #2c3e50;
+    }
+
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+        background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+    }
+
+    .container {
+        background: rgba(255, 255, 255, 0.95);
+        padding: 2rem;
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        transition: transform 0.3s ease;
+    }
+
+    .container:hover {
+        transform: translateY(-5px);
+    }
+
+    h1 {
+        color: var(--dark);
+        margin-bottom: 1.5rem;
+        font-weight: 700;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .board {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin: 2rem auto;
+        max-width: 400px;
+    }
+
+    .cell {
+        width: 80px;
+        height: 80px;
+        background: white;
+        border-radius: 15px;
+        border: none;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 2.5rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .cell:hover {
+        background: var(--light);
+        transform: scale(1.05);
+        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .cell[data-player="X"] {
+        color: var(--danger);
+    }
+
+    .cell[data-player="O"] {
+        color: var(--success);
+    }
+
+    .controls {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        margin: 1.5rem 0;
+    }
+
+    select, button {
+        padding: 0.8rem 1.5rem;
+        border: none;
+        border-radius: 8px;
+        font-size: 1rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        background: var(--light);
+        color: var(--dark);
+    }
+
+    button {
+        background: var(--secondary);
+        color: white;
+        font-weight: 600;
+    }
+
+    button:hover {
+        background: var(--primary);
+        transform: translateY(-2px);
+    }
+
+    select:hover {
+        background: white;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    #status {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: var(--dark);
+        padding: 1rem;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.9);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .winning-cell {
+        animation: winAnimation 1s ease infinite;
+        background: linear-gradient(45deg, var(--success), #ffffff);
+    }
+
+    @keyframes winAnimation {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+        100% { transform: scale(1); }
+    }
+
+    @media (max-width: 480px) {
+        .container {
+            width: 90%;
+            padding: 1rem;
+        }
+        
+        .cell {
+            width: 60px;
+            height: 60px;
+            font-size: 2rem;
+        }
+        
+        h1 {
+            font-size: 1.5rem;
+        }
+    }
+</style>
+    
+</head>
+<body>
+    <div class="container">
+        <h1>Tic Tac Toe - Human vs AI</h1>
+        <div class="controls">
+            <select id="modelSelector">
+                <option value="K-Nearest Neighbors">K-Nearest Neighbors</option>
+                <option value="Support Vector Machine">Support Vector Machine</option>
+                <option value="Decision Tree">Decision Tree</option>
+                <option value="Random Forest">Random Forest</option>
+            </select>
+            <button onclick="resetGame()">New Game</button>
+        </div>
+        <div id="board" class="board"></div>
+        <div id="status"></div>
+    </div>
+<script>
+let currentPlayer = 'X';
+let gameBoard = Array(9).fill(-1);
+let gameActive = true;
+
+function createBoard() {
+    const boardEl = document.getElementById('board');
+    boardEl.innerHTML = '';
+    for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.index = i;
+        cell.addEventListener('click', () => clickCell(i));
+        boardEl.appendChild(cell);
+    }
+    updateBoard();
+}
+
+function updateBoard() {
+    document.querySelectorAll('.cell').forEach((c, idx) => {
+        c.textContent = gameBoard[idx] === 0 ? 'X'
+                        : gameBoard[idx] === 1 ? 'O' : '';
+    });
+}
+
+async function clickCell(i) {
+    if (!gameActive || gameBoard[i] !== -1 || currentPlayer !== 'X') return;
+    gameBoard[i] = 0; updateBoard();
+    if (endCheck()) return;
+    currentPlayer = 'O';
+    await aiMove();
+}
+
+async function aiMove() {
+    if (!gameActive) return;
+    try {
+        const res = await fetch('/predict', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ board: gameBoard,
+                                   model: document.getElementById('modelSelector').value })
+        });
+        const { move } = await res.json();
+        gameBoard[move] = 1; updateBoard();
+        if (endCheck()) return;
+        currentPlayer = 'X';
+    } catch(e) { console.error(e); }
+}
+
+function endCheck() {
+    const patterns = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    for (let [a,b,c] of patterns) {
+        if (gameBoard[a]!==-1 && gameBoard[a]===gameBoard[b] && gameBoard[a]===gameBoard[c]) {
+            gameActive = false;
+            document.getElementById('status').textContent = `Le gagnant est ${gameBoard[a]===0?'X':'O'}!`;
+            return true;
+        }
+    }
+    if (gameBoard.every(c=>c!==-1)) {
+        gameActive = false;
+        document.getElementById('status').textContent = 'Match nul !';
+        return true;
+    }
+    return false;
+}
+
+function resetGame() {
+    gameBoard.fill(-1);
+    gameActive = true;
+    currentPlayer = 'X';
+    document.getElementById('status').textContent = '';
+    createBoard();
+}
+
+document.addEventListener('DOMContentLoaded', createBoard);
+</script>
+</body>
+</html>
+

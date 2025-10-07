@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.swp
+*.egg-info/
+*.egg
+
+# Environnements
+venv/
+env/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Data / modèles
+models/
+tictactoe_moves.csv
+
+# Visualisations générées
+results/
+*.png
+
+# Logs
+*.log
